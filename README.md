@@ -1,57 +1,26 @@
-# Industry Data Warehouse
+# H&M 快时尚零售数据仓库
 
-最后更新：2026-11-10
+最后更新：2026-12-19（Asia/Shanghai）
 
-面向国内快递末端揽派场景的数据仓库系统，以 `Cainiao-AI/LaDe` 为核心数据源，围绕履约与运力分析需求，完成从需求分析、数仓设计到数据处理和可视化分析的完整实践。
+本项目围绕 Kaggle H&M Personalized Fashion Recommendations 竞赛数据建设课程数据仓库。本阶段使用 Pixi、Python、Apache Doris、Streamlit 和 Docker Compose。Metabase 的正式接入与交付列为下一阶段任务，状态为待实现，届时配套启用 PostgreSQL。
 
-## 项目目标
+## 当前进度
 
-- 围绕快递末端揽收、派件与快递员轨迹，梳理单量分布、履约时效、片区负荷与作业效率等分析问题。
-- 使用真实、可靠且来源可追溯的数据，不人为构造虚假业务数据。
-- 完成数据仓库的概念设计、逻辑设计和物理设计，可参考 Kimball 维度建模方法。
-- 根据业务需求选择离线或实时处理方式，完成数据仓库的实现。
-- 通过指标查询和可视化分析展示结果，为业务决策提供支持。
+H&M 已确定为当前数据源，首批三张 CSV 已完成 SHA-256、结构和首轮数据质量盘点：交易 31,788,324 行、客户 1,371,980 行、商品 105,542 行；交易日期覆盖 2018-09-20 至 2020-09-22。当前看板以商品分类、款式排行、颜色与图案和商品描述词为主，另提供客户复购、线上与线下对比及文件核验。项目规定渠道 1=线下、2=线上，客户字段 FN 不纳入业务分析。W05 概念、W06 逻辑设计已扩展；Doris 已完成 25 个月分区的全量装载与核对，单月重载验证通过。Streamlit 已接入分析库，是本阶段的看板入口。详细依据见 [数据质量盘点](docs/附件-数据质量盘点.csv) 和[工作进度](docs/00-工作内容与进度.md)。原始数据位于 Git 忽略目录，不纳入版本库。
 
-## 当前状态
+三份源文件位于 `data/raw/hm_recommendations/`。[数据工具](src/hm_recommendations/)负责获取、核验和装载，[SQL 脚本](sql/hm_recommendations/)在 Doris 的 `hm_retail_dw` 库中建立明细和汇总表。[Streamlit 看板](apps/streamlit/app.py)从该库查询分析结果。
 
-项目已完成 Apple 芯片 Mac 下的初次环境构建与单城市完整原始文件（`delivery/delivery_jl.csv`）接入验证（验收用例 `I01`—`I12` 全部通过），并已将首份样本实测发现的真实字段特征（`order_id`、`delivery_time`、`ds`、派件表不含预约时间窗、`accept_gps_lng`/`lat` `"nan"` 文本缺失）统一校准至各阶段设计文档；正在推进其余数据子集探查、业务需求指标定版与完整数仓分层设计。
+W13 已形成汇报 PPT 初稿，材料入口、报告章节和录屏彩排路径见 [答辩与交付](docs/11-答辩与交付.md)。
 
-- 已确定并验证（Mac 初次构建范围）：
-  - 核心数据源：国内快递末端揽派数据集 `Cainiao-AI/LaDe`；已完成吉林派件文件 `delivery/delivery_jl.csv`（`4,736,342` 字节，`31,415` 条记录，17 列）下载校验、表头核验及 Doris `raw_lade.delivery_jl` 原始接入表 Stream Load 原子导入。
-  - 环境与服务：Python `3.14.10` 本机开发使用 Pixi（`pixi.toml`、`pixi.lock` 已同时锁定 `osx-arm64` 与 `win-64`）；Docker Compose 统一编排 Apache Doris `4.0.8`（FE／BE）、Metabase `0.64.4`（加载 `velodb/metabase-doris-driver` `v1.0.0`）与独立 PostgreSQL `18.6`；Streamlit `1.67.0` 与 Metabase 本机连接及查询均已通过。
-- 尚未完成：
-  - 正式题目、揽收／轨迹子集探查、具体业务指标计算公式与配套融合数据源尚未最终确认。
-  - 概念设计、逻辑设计（完整数仓分层模型）、完整业务物理表与 ETL 转换、正式可视化分析看板待开发。
-  - Intel／AMD Windows 目标环境的独立部署验收（`W01`）待执行。
+## 常用命令
 
-最新工作状态以 [工作内容与进度](docs/00-工作内容与进度.md) 为准，文档导航及职责见 [文档索引](docs/README.md)，数据源决策见 [数据源选取](docs/12-数据源选取.md)，工具选型和版本记录见 [技术栈与版本](docs/01-技术栈与版本.md)，实际运行命令见 [部署与运行](docs/10-部署与运行.md)。
+- `pixi run data-fetch`：从 Kaggle 获取三张核心 CSV。
+- `pixi run data-check`：核对文件字节数和 SHA-256。
+- `pixi run data-inspect`：盘点字段、记录数、日期范围和异常行。
+- `pixi run data-load`：建表并全量装载 H&M。
+- `pixi run analytics-install`：写入 Doris 的 DWS、ADS 汇总表，并更新读取视图。
+- `pixi run dashboard`：启动 Streamlit 分析看板。
+- `docker compose --env-file .env -f deploy/compose.yaml up -d doris-fe doris-be`：启动本阶段所需的 Doris 容器。
+- `pixi run services-status`：查看容器和 Doris 节点状态。
 
-项目正式题目尚未确定。
-
-## 初步实施路径
-
-1. 在已选末端揽派场景与 LaDe 核心源基础上，核验数据并细化业务问题。
-2. 梳理业务过程、分析粒度、维度和指标口径。
-3. 完成数据模型、分层方案及物理存储设计。
-4. 实现数据采集、清洗、转换、加载与质量检查。
-5. 完成分析查询及可视化展示，并验证结果。
-
-## 仓库结构
-
-- `README.md`：项目概况与入口。
-- `AGENTS.md`：后续协作时的文档维护约定。
-- `pixi.toml`、`pixi.lock`：跨平台依赖环境定义与 10 个标准 CLI 任务入口。
-- `.env.example`：环境变量配置模板（本地运行复制为 `.env`）。
-- `deploy/`：Docker Compose 编排文件（`compose.yaml`）与 Metabase Doris 驱动 SHA-256 校验文件。
-- `src/warehouse/`：服务编排、健康自检（`doctor`）、数据下载核验、建表与 Stream Load 导入对账核心模块。
-- `sql/bootstrap/`：原始接入层 Doris 建库建表 SQL 脚本（`001_raw_lade_delivery_jl.sql`）。
-- `apps/streamlit/`：本地 Streamlit 技术检查与样本抽样页（`app.py`）。
-- `data/`、`logs/`：本地原始数据、核验清单、临时加载材料与运行日志目录（内容已由 `.gitignore` 忽略）。
-- `docs/README.md`：文档索引、范围与更新规则。
-- `docs/00-工作内容与进度.md`：整体工作清单、状态与阶段记录。
-- `docs/01-技术栈与版本.md`：工具职责、选型状态、版本与连接适配。
-- `docs/02-需求分析.md` 至 `docs/11-答辩与交付.md`：各阶段文档。
-- `docs/12-数据源选取.md`：候选数据源比较与最终选型依据。
-- `docs/课程原始文档/`：课程原始要求、报告模板和答辩提纲。
-
-课程原始材料单独保存在 `docs/课程原始文档/`，项目编写的阶段文档保存在 `docs/`，具体入口见文档索引。完整运行命令与排障说明见 [部署与运行](docs/10-部署与运行.md)。
+数据清单与结构盘点见 [H&M 数据源选取](docs/12-数据源选取.md) 和 [部署与运行](docs/10-部署与运行.md)。原始数据和凭据不纳入 Git；课程原始材料保留在 `docs/课程原始文档/`。协作规则见 [AGENTS.md](AGENTS.md)。

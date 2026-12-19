@@ -1,0 +1,4 @@
+﻿file_name,relative_path,records,columns,date_min,date_max,malformed_rows,expected_columns_match
+articles.csv,data/raw/hm_recommendations/articles.csv,105542,25,,,0,True
+customers.csv,data/raw/hm_recommendations/customers.csv,1371980,7,,,0,True
+transactions_train.csv,data/raw/hm_recommendations/transactions_train.csv,31788324,5,2018-09-20,2020-09-22,0,True

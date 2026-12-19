@@ -1,0 +1,4 @@
+﻿file_name,source_page,relative_path,bytes,sha256,records,columns,status
+articles.csv,https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data,data/raw/hm_recommendations/articles.csv,36127865,25f21882053517f7684ea43f524225a9481a7bb9aab9cf0abfc7fe8c4576a72b,105542,25,inspected
+customers.csv,https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data,data/raw/hm_recommendations/customers.csv,207135859,abf3450c37ee1c16124e0d3379371153f5371148742efdcfe44c97c0445df6b2,1371980,7,inspected
+transactions_train.csv,https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data,data/raw/hm_recommendations/transactions_train.csv,3488002253,fff5e3b35c1b26016aa0bf2231be9525bc766eed32c94f1653420b465aef84fa,31788324,5,inspected

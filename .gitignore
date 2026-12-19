@@ -6,9 +6,10 @@ __pycache__/
 *$py.class
 .streamlit/secrets.toml
 
-# 运行时数据、暂存材料、批次清单与日志（保留目录占位文件）
+# Local source data, runtime manifests, staging files, and logs
 data/raw/*
 !data/raw/.gitkeep
+/data/archive/
 data/manifests/*
 !data/manifests/.gitkeep
 data/staging/*
@@ -16,5 +17,8 @@ data/staging/*
 logs/*
 !logs/.gitkeep
 
-# 外部下载的驱动大文件（保留目录与校验说明）
+# External Doris driver binary; keep its checksum metadata
 deploy/plugins/*.jar
+
+# Local defense deliverables (slides, recordings, and submission packages)
+/docs/答辩交付/
