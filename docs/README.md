@@ -1,12 +1,12 @@
 # 项目文档索引
 
-最后更新：2026-11-17（Asia/Shanghai）
+最后更新：2026-12-19（Asia/Shanghai）
 
 ## 当前范围
 
 当前数据源为 Kaggle H&M Personalized Fashion Recommendations 竞赛数据。三张核心 CSV 已完成下载、SHA-256、结构和质量盘点。当前看板以商品分类、款式排行、颜色、图案和描述词为主，客户复购和线上线下对比为辅。项目统一规定渠道 1=线下、2=线上并保留源码；`FN` 从业务分析中舍弃，资讯频率仅按源分类值描述，`Active` 不作为客户状态指标。W05 概念和 W06 逻辑模型已同步扩展，并已补齐概念关系、事实维度、字段血缘、物理分区和数据处理流程图；Doris 实机已创建 DWD 明细表、装载 25 个自然月分区并验证单月重载，DWS 与 ADS 汇总表由 `analytics-install` 覆盖写入。本阶段使用 Streamlit 查询 Doris 并展示 H&M 分析。
 
-本阶段的运行栈为 Pixi、Python、Apache Doris、Streamlit 和 Docker Compose。Metabase 正式接入列为下一阶段任务，状态为待实现，PostgreSQL 随 Metabase 启用。Airbnb 香港试点文件、代码、SQL、文档和证据已归档；据历史试点记录，Doris 的 `hk_airbnb_pilot` 曾有 10 张表并部分装载首期数据。本轮确认 Doris FE/BE 存活、5 个数据卷仍存在，历史库仍有 10 张表。详细状态见 [工作内容与进度](00-工作内容与进度.md)。
+本阶段使用 Pixi、Python、Apache Doris、Streamlit 和 Docker Compose。Streamlit 查询 H&M 分析库 `hm_retail_dw`。Metabase 正式接入列为下一阶段任务，PostgreSQL 随 Metabase 启用。详细状态见 [工作内容与进度](00-工作内容与进度.md)。
 
 ## 文档职责
 
@@ -35,8 +35,6 @@
 - `src/warehouse/`：Doris、Metabase 与 PostgreSQL 共享服务管理代码。
 - [Doris 明细建表脚本](../sql/hm_recommendations/001_schema.sql)、[DWS／ADS 刷新脚本](../sql/hm_recommendations/002_analytics.sql)、[Metabase 只读授权](../sql/hm_recommendations/003_metabase_reader_grants.sql)。
 - `data/raw/hm_recommendations/`：H&M 原始文件，已下载并由 Git 忽略。
-- `data/archive/inside_airbnb/`：保留的 Airbnb 历史原始文件，由 Git 忽略。
-- `archive/inside_airbnb/` 与 [Airbnb 归档资料](archive/inside_airbnb/README.md)：旧数据源专属代码、SQL、设计和盘点证据。
 
 ## 当前 H&M 接入记录
 
