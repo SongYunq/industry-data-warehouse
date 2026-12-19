@@ -86,6 +86,7 @@ services:
       MB_DB_DBNAME: "${MB_DB_DBNAME:-metabase_app}"
       MB_DB_USER: "${MB_DB_USER:-metabase}"
       MB_DB_PASS: "${MB_DB_PASS:-metabase_local_dev_pwd}"
+      MB_LOAD_SAMPLE_CONTENT: "false"
       MB_JETTY_HOST: "0.0.0.0"
       MB_JETTY_PORT: "3000"
       JAVA_OPTS: "${METABASE_JAVA_OPTS:--Xms256m -Xmx1024m}"
