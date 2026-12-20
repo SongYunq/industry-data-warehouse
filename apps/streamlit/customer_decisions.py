@@ -69,7 +69,7 @@ def _chart(chart: alt.Chart) -> None:
 
 
 def frequency() -> None:
-    st.write("如果给购买最频繁的客户提供优先客服与售后，需要覆盖多少人？他们贡献了多少购买件数？")
+    st.subheader("要不要为高频优质客户提供优先客服和更快的售后？")
     with st.spinner("正在统计高频客户贡献…"):
         data = q.read(FREQUENCY_SQL)
     if data.empty:
@@ -81,16 +81,34 @@ def frequency() -> None:
         f"{q.START} 至 {q.CUTOFF} · 全部渠道 · {int(data.iloc[0]['total_customers']):,} 名购买客户，"
         f"共购买 {int(data.iloc[0]['total_items']):,} 件。同一天买多件只算一个购买日。"
     )
-    target = st.radio("按购买日数排名", data["目标范围"].tolist(), index=1, horizontal=True)
-    group = data.loc[data["目标范围"] == target].iloc[0]
+    ranges = data["目标范围"].tolist()
+    target = st.radio("按购买日数排名", ranges, index=ranges.index("前 10%") if "前 10%" in ranges else 0,
+                      horizontal=True)
+    position = ranges.index(target)
+    group = data.iloc[position]
+    st.info(
+        f"全期至少在 **{int(group['min_days'])} 个不同日期** 购买的客户占 **{_percent(group['customer_share'])}**，"
+        f"贡献了 **{_percent(group['item_share'])}** 的购买件数。\n\n"
+        f"若按这一档提供优先客服、加快退换货处理，需覆盖 **{int(group['customers']):,} 人**。"
+    )
     with st.container(horizontal=True, horizontal_alignment="distribute"):
         st.metric("最低购买日数", f"{int(group['min_days'])} 天", border=True)
         st.metric("实际覆盖客户", f"{int(group['customers']):,} 人", border=True)
         st.metric("客户占比", _percent(group["customer_share"]), border=True)
         st.metric("购买件数占比", _percent(group["item_share"]), border=True)
 
-    st.subheader("服务范围与购买贡献")
-    st.caption("购买日数相同的客户一起纳入，实际覆盖比例可能高于目标。三个范围相互包含。")
+    st.caption("这里按购买频次识别优质客户。临界购买日数相同的客户全部纳入，实际占比可能高于目标。")
+    st.subheader("扩大服务范围，需要多覆盖多少人？")
+    if len(data) > 1:
+        upper = max(1, position)
+        smaller, larger = data.iloc[upper - 1], data.iloc[upper]
+        extra = int(larger["customers"]) - int(smaller["customers"])
+        points = 100 * (larger["item_share"] - smaller["item_share"])
+        st.write(
+            f"从{smaller['目标范围']} 扩大到{larger['目标范围']}，需多服务 **{extra:,} 人**，"
+            f"覆盖的历史购买件数占比增加 **{points:.2f} 个百分点**。"
+        )
+    st.caption("三档人群相互包含。历史购买件数无法说明客户利润，也无法预测升级服务会带来多少新增购买。")
     compare = data.rename(columns={"customer_share": "客户占比", "item_share": "购买件数占比"}).melt(
         id_vars="目标范围", value_vars=["客户占比", "购买件数占比"], var_name="指标", value_name="占比",
     )
@@ -115,7 +133,7 @@ def frequency() -> None:
 
 def comeback() -> None:
     last_start = q.CUTOFF - timedelta(days=180)
-    st.write("90 天没再买的客户中，有多少人在接下来的 90 天回来？这能帮助判断是否值得试发优惠券。")
+    st.subheader("90 天没再买，是否要给这些客户发优惠券？")
     st.caption(
         f"首次观察购买日在 {q.START} 至 {last_start} 之间，后续均可跟踪满 180 天。"
         "首次观察购买指数据中第一次看到这位客户购买。"
@@ -127,12 +145,19 @@ def comeback() -> None:
         st.info("没有可完整观察 180 天的客户。")
         return
     total = data.loc[data["first_month"].isna()].iloc[0]
+    if total["inactive"]:
+        st.info(
+            f"前 90 天没有再次购买的 **{int(total['inactive']):,} 人** 中，"
+            f"有 **{int(total['returned']):,} 人** 在第 91–180 天回流，占 **{_percent(total['return_rate'])}**。\n\n"
+            "90 天未回购只能提示流失风险。可以先小范围随机分组，比较发券组与未发券组随后 90 天的回购率，"
+            "再决定是否扩大发券范围。"
+        )
     with st.container(horizontal=True, horizontal_alignment="distribute"):
         st.metric("可跟踪 180 天", f"{int(total['customers']):,} 人", border=True)
         st.metric("前 90 天未回购", f"{int(total['inactive']):,} 人", border=True)
         st.metric("其中后 90 天回购", f"{int(total['returned']):,} 人", border=True)
         st.metric("后 90 天回购率", _percent(total["return_rate"]), border=True)
-    st.caption("回购率以第 1 至 90 天没再买的人为分母。没有发券记录，无法从这里判断优惠券效果。")
+    st.caption("回流率以第 1–90 天没再买的人为分母。数据中没有发券记录，无法区分自然回流和优惠券带来的回购。")
     st.subheader("按首次观察购买月份对比")
     st.caption(
         f"{q.START:%Y-%m} 从 {q.START.day} 日起，{last_start:%Y-%m} 只到 {last_start.day} 日。"

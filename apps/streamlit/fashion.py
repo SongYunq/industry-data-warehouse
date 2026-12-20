@@ -7,9 +7,9 @@ import pandas as pd
 import streamlit as st
 
 import queries as q
-from hm_recommendations.labels import bilingual
+from hm_recommendations.labels import bilingual, translations
 
-VIEWS = ("热门款持续时间", "风格跨年", "年龄组先后")
+VIEWS = ("热门款持续时间", "风格跨年", "年龄组流行先后")
 AGE_LABELS = {"18-24": "18–24 岁", "25-34": "25–34 岁", "35+": "35 岁及以上"}
 COLORS = ["#a51c3d", "#4e7082", "#b47726"]
 
@@ -189,6 +189,49 @@ def _relative(row: pd.Series) -> str:
     return "同期" if n == 0 else f"{'晚' if n > 0 else '早'} {abs(n)} 个月"
 
 
+def _age_summary(groups: pd.DataFrame, category: str, pattern: str) -> str:
+    labels = translations()
+    product = labels.get(("product_type_name", category), category)
+    design = labels.get(("graphical_appearance_name", pattern), pattern)
+    style = f"{design} {product}"
+    missing = groups.onset.isna()
+    if missing.any():
+        names = "三个年龄组" if missing.all() else "、".join(groups.loc[missing, "group"]) + "组"
+        return (f"**{style}** 在 {names} 未观察到连续两个月达标。"
+                "目前无法判断三个年龄组的流行先后，分批上新还需要更多依据。")
+    if groups.onset.nunique() == 1:
+        return (f"**{style}** 在三个年龄组首次连续达标的起始月相同（{groups.onset.iloc[0]:%Y-%m}）。"
+                "可以评估同步上新，现有数据没有显示哪个年龄组更早。")
+
+    first = groups.onset == groups.onset.min()
+    leaders = "、".join(groups.loc[first, "group"])
+    gaps = groups.loc[~first, "offset_months"] - groups.loc[first, "offset_months"].iloc[0]
+    if len(gaps) == 2 and gaps.nunique() == 1:
+        difference = f"比另外两组早 **{int(gaps.iloc[0])} 个月**"
+    else:
+        difference = f"比下一组早 **{int(gaps.min())} 个月**"
+    return (f"**{style}** 在 **{leaders}** 组最先连续两个月达标，{difference}。\n\n"
+            "设计下一款时，可先评估这些顾客的需求，再看其他年龄组是否也持续走热，决定是否分批上新。")
+
+
+def _age_comparison(data: pd.DataFrame, category: str, pattern: str) -> None:
+    st.subheader("新款先面向哪个年龄组，是否要分批上新？")
+    groups = data.drop_duplicates("band").copy()
+    st.info(_age_summary(groups, category, pattern))
+    # The query supplies every calendar month, including gaps in the sample.
+    second_share = data.groupby("band").share.shift(-1)
+    start = data.m == data.onset
+    groups["relative"] = groups.apply(_relative, axis=1)
+    groups["onset"] = groups.onset.map(lambda d: "未观察到" if pd.isna(d) else f"{d:%Y-%m}")
+    for title, shares in (("首月占比", data.share), ("次月占比", second_share)):
+        rates = shares[start].set_axis(data.loc[start, "band"])
+        groups[title] = groups.band.map(rates).map(lambda v: "—" if pd.isna(v) else f"{v:.2%}")
+    st.dataframe(groups[["group", "onset", "首月占比", "次月占比", "relative"]].rename(columns={
+        "group": "年龄组", "onset": "首次连续达标的起始月", "relative": "相对 18–24 岁",
+    }), hide_index=True, width="stretch")
+    st.caption("年龄取自客户资料快照。观察期开始前的热度未知，达标先后不能证明人群间传播。上新频率还需结合「热门款持续时间」判断。")
+
+
 def _overview(data: pd.DataFrame, by_age: bool) -> None:
     if by_age:
         starts = data.drop_duplicates(["pattern", "band"]).copy()
@@ -204,32 +247,28 @@ def _overview(data: pd.DataFrame, by_age: bool) -> None:
     st.dataframe(table.rename(columns={"pattern": "图案"}), hide_index=True, width="stretch")
 
 
-def _pattern(category: str, by_age: bool) -> None:
+def _pattern(category: str, by_age: bool, filters) -> None:
     series = pattern_months(category, by_age=by_age)
     if series.empty:
         st.info("完整月份内没有该类型的购买记录。")
         return
-    st.caption("用图案追踪同类商品的风格。每月在相应人群中该类型至少购买 100 件，且图案占比达到 5% 才算达标。样本不足的月份留空。")
-    with st.expander("比较全部图案的达标时间" if by_age else "比较全部图案的跨年重现情况"):
-        _overview(series, by_age)
-    pattern = st.selectbox("图案", series.pattern.unique().tolist(),
-                           format_func=lambda v: bilingual(v, "graphical_appearance_name"))
+    patterns = series.pattern.unique().tolist()
+    example = by_age and category == "T-shirt" and "Embroidery" in patterns
+    pattern = filters.selectbox("图案", patterns, index=patterns.index("Embroidery") if example else 0,
+                                key=f"fashion_pattern_{category}",
+                                format_func=lambda v: bilingual(v, "graphical_appearance_name"))
+    st.caption("当月该人群购买这类商品至少 100 件，且所选图案占比达到 5%，记为达标。样本不足的月份留空。")
     data = series[series.pattern == pattern].copy()
     data["group"] = data.band.map(AGE_LABELS).fillna("全部年龄")
     data["share"] = data.share.astype(float)
     if by_age:
-        st.subheader("哪个年龄组先连续两个月达标？")
-        groups = data.drop_duplicates("band").copy()
-        groups["relative"] = groups.apply(_relative, axis=1)
-        groups["onset"] = groups.onset.map(lambda d: "未观察到" if pd.isna(d) else f"{d:%Y-%m}")
-        st.dataframe(groups[["group", "onset", "relative"]].rename(columns={
-            "group": "年龄组", "onset": "首次连续达标的起始月", "relative": "相对 18–24 岁",
-        }), hide_index=True, width="stretch")
-        st.caption("用出现先后讨论后续款式面向哪些人群、何时上新。年龄为静态快照，观察开始前的热度未知，时间先后无法证明传播。")
+        _age_comparison(data, category, pattern)
     else:
         first = data.iloc[0]
         st.metric("两年同月均达标 / 可比月份", f"{first.recurring} / {first.comparable}" if first.comparable else "暂无可比月份")
         st.caption("结合月度曲线区分持续常见与季节性重现，为下一季选图案。仅能比较相隔一年的 11 对同月，尚无法确认多年规律。")
+    with st.expander("比较全部图案的达标时间" if by_age else "比较全部图案的跨年重现情况"):
+        _overview(series, by_age)
     if data.share.notna().any():
         _curve(data, by_age)
     else:
@@ -265,7 +304,7 @@ def _pattern(category: str, by_age: bool) -> None:
 
 def render() -> None:
     st.caption("2018-10 至 2020-08 · 23 个完整自然月 · 全渠道")
-    view = st.radio("分析视角", VIEWS, horizontal=True)
+    view = st.radio("分析视角", VIEWS, index=2, horizontal=True)
     types = q.read("""
         SELECT product_type_name AS category FROM dws_fashion_month
         GROUP BY product_type_name ORDER BY SUM(item_count) DESC, category
@@ -273,9 +312,10 @@ def render() -> None:
     if not types:
         st.info("暂无完整月份的商品数据。")
         return
-    category = st.selectbox("商品类型", types, index=types.index("Dress") if "Dress" in types else 0,
-                            format_func=lambda value: bilingual(value, "product_type_name"))
+    filters = st.container(horizontal=True)
+    category = filters.selectbox("商品类型", types, index=types.index("T-shirt") if "T-shirt" in types else 0,
+                                 format_func=lambda value: bilingual(value, "product_type_name"))
     if view == VIEWS[0]:
         _duration(category)
     else:
-        _pattern(category, view == VIEWS[2])
+        _pattern(category, view == VIEWS[2], filters)
