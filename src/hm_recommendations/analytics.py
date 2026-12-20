@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from calendar import monthrange
+from datetime import timedelta
 from time import perf_counter
 
 from hm_recommendations.labels import translations
@@ -43,6 +45,18 @@ def _name(statement: str) -> str:
 
 def _execute(cursor, statement: str) -> None:
     name = _name(statement)
+    if "{month_partition}" in statement:
+        cursor.execute("SELECT purchase_month FROM ads_monthly_overview ORDER BY purchase_month")
+        months = [row["purchase_month"] for row in cursor.fetchall()]
+        if len(months) != 25 or len(set(months)) != 25:
+            raise RuntimeError("同日搭配需要完整的 25 个交易月份")
+        for start in months:
+            end = start + timedelta(days=monthrange(start.year, start.month)[1])
+            print(f"refresh type pairs {start:%Y-%m}", flush=True)
+            _execute(cursor, statement.format(
+                month_partition=f"p_{start:%Y%m}", month_start=start, month_end=end,
+            ))
+        return
     print(f"start {name}", flush=True)
     started = perf_counter()
     cursor.execute(statement)
@@ -136,6 +150,29 @@ def _check_tables(cursor) -> None:
     _expect(cursor, "SELECT SUM(item_count) FROM ads_monthly_product_group", (FACT_ROWS,))
     _expect(cursor, "SELECT SUM(item_count) FROM ads_monthly_colour_group", (FACT_ROWS,))
     _expect(cursor, "SELECT SUM(item_count) FROM ads_monthly_channel", (FACT_ROWS,))
+    _expect(cursor, """
+        SELECT COUNT(*), SUM(IF(m.items = a.item_count, 1, 0))
+        FROM ads_monthly_overview a
+        LEFT JOIN (
+            SELECT purchase_month, SUM(item_count) AS items FROM dws_fashion_month
+            GROUP BY purchase_month
+        ) m ON a.purchase_month=m.purchase_month
+        WHERE a.purchase_month BETWEEN '2018-10-01' AND '2020-08-01'
+    """, (23, 23))
+    _expect(cursor, """
+        SELECT COUNT(DISTINCT purchase_month), COUNT(DISTINCT channel_scope)
+        FROM dws_monthly_type_pair
+    """, (25, 3))
+    _expect(cursor, """
+        SELECT all_days, main_days, paired_days, joint_days FROM ads_type_pair
+        WHERE channel_scope=0 AND main_type='Blazer' AND paired_type='Trousers'
+    """, (9_080_179, 348_679, 2_300_728, 128_426))
+    _expect(cursor, """
+        SELECT COUNT(DISTINCT channel_scope), SUM(IF(main_type=paired_type
+            OR joint_days > LEAST(main_days, paired_days)
+            OR GREATEST(main_days, paired_days) > all_days OR joint_days<=0, 1, 0))
+        FROM ads_type_pair
+    """, (3, 0))
     _expect(
         cursor,
         """
@@ -191,8 +228,10 @@ def _prepare_session(cursor) -> None:
 
 def main() -> None:
     settings = load_settings()
-    path = settings.project_root / "sql" / "hm_recommendations" / "002_analytics.sql"
-    statements = _statements(path.read_text(encoding="utf-8"))
+    directory = settings.project_root / "sql" / "hm_recommendations"
+    statements = []
+    for script in ("002_analytics.sql", "004_decisions.sql"):
+        statements.extend(_statements((directory / script).read_text(encoding="utf-8")))
     immediate: list[str] = []
     published_views: list[str] = []
     for statement in statements:

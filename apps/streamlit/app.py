@@ -12,6 +12,8 @@ import pandas as pd
 import pymysql
 import streamlit as st
 
+import customer_decisions
+import fashion
 import queries as q
 from hm_recommendations.labels import bilingual
 from hm_recommendations.source import FILES, SOURCE_PAGE, verify_files
@@ -416,22 +418,59 @@ def intake() -> None:
         st.info("接受 Kaggle 竞赛规则并配置身份验证后，运行 `pixi run data-fetch` 下载文件。")
 
 
-BOARDS = {
-    "购买概览": overview,
-    "商品分类": product_hierarchy,
-    "款式排行": families,
-    "颜色与图案": appearance_page,
-    "商品描述词": description_terms,
-    "客户复购": customer_repurchase,
-    "线上与线下": channel_mix,
-}
+def pairings() -> None:
+    st.write("门店货架上哪些商品适合相邻摆放？顾客在线上选中一件商品后，可以推荐哪些搭配？")
+    channel = st.radio("购买渠道", [0, 1, 2], horizontal=True,
+                       format_func={0: "全部", 1: "线下 · 货架陈列", 2: "线上 · 搭配推荐"}.get)
+    options = q.pair_types(channel)
+    if not options:
+        st.info("当前渠道没有同日购买的商品组合。")
+        return
+    left, right = st.columns([2, 1])
+    selected = left.selectbox("主商品类型", options, index=options.index("Blazer") if "Blazer" in options else 0,
+                              format_func=lambda value: bilingual(value, "product_type_name"))
+    minimum = right.number_input("最少共同购买日数", min_value=1, value=100, step=10)
+    data = q.type_pairs(channel, selected, minimum)
+    if data.empty:
+        st.info("没有搭配达到当前门槛，可以调低最少共同购买日数或更换商品类型。")
+        return
+    base = data.iloc[0]
+    st.caption(
+        f"{q.START} 至 {q.CUTOFF} · 共 {number(base.all_days)} 个客户购买日，"
+        f"其中 {number(base.main_days)} 个买过 {bilingual(selected, 'product_type_name')}。"
+        "同一人同一天算一次，同日购买可能来自多笔订单。"
+    )
+    sort = st.radio("搭配排序", ["提升度", "共同购买日数"], horizontal=True)
+    if sort == "共同购买日数":
+        data = data.sort_values("joint_days", ascending=False, kind="stable")
+    data = bilingual_columns(data, paired_type="product_type_name")
+    st.caption("提升度 = 同日购买比例 ÷ 平时出现比例。超过 1 倍，表示搭配商品在买过主商品的日子里更常出现。")
+    labels = {"together_rate": "同日购买比例", "base_rate": "平时出现比例"}
+    top = data.head(10)
+    plot = top.melt(id_vars=["paired_type", "joint_days", "lift"], value_vars=list(labels),
+                    var_name="series", value_name="rate")
+    plot["series"] = plot["series"].map(labels)
+    chart = alt.Chart(plot).mark_bar(cornerRadiusEnd=3).encode(
+        x=alt.X("rate:Q", title=None, axis=alt.Axis(format=".1%")),
+        y=alt.Y("paired_type:N", title=None, sort=top["paired_type"].tolist(), axis=alt.Axis(labelLimit=230)),
+        yOffset="series:N",
+        color=alt.Color("series:N", title=None, legend=alt.Legend(orient="top"),
+                        scale=alt.Scale(domain=list(labels.values()), range=CHANNEL_COLORS)),
+        tooltip=[alt.Tooltip("paired_type:N", title="搭配类型"), alt.Tooltip("series:N", title="指标"),
+                 alt.Tooltip("rate:Q", title="比例", format=".2%"),
+                 alt.Tooltip("joint_days:Q", title="共同购买日数", format=","),
+                 alt.Tooltip("lift:Q", title="提升度", format=".2f")],
+    )
+    show_chart(chart, max(90, len(top) * 34))
+    display_table(data, {"paired_type": "搭配类型", "joint_days": "共同购买日数",
+                         "paired_days": "搭配类型购买日数", **labels, "lift": "提升度（倍）"}, tuple(labels))
 
-st.sidebar.title("H&M 购买分析")
-page = st.sidebar.radio("页面", [*BOARDS, "文件核验"], label_visibility="collapsed")
-st.title(page)
-if page == "文件核验":
-    intake()
-else:
+
+def render_page(title, action, filtered=False):
+    st.title(title)
+    if action is intake:
+        intake()
+        return
     try:
         if not q.warehouse_ready():
             st.warning("Doris 中的 H&M 数据尚未完整发布。请按部署文档完成数据加载。")
@@ -439,12 +478,16 @@ else:
                 q.read.clear()
                 st.rerun()
             st.stop()
-        is_repurchase = page == "客户复购"
-        scope = sidebar_scope(
-            products=not is_repurchase, channels=page not in {"客户复购", "线上与线下"}, repurchase=is_repurchase,
-        )
-        show_scope(scope)
-        BOARDS[page](scope)
+        if filtered:
+            scope = sidebar_scope(
+                products=action is not customer_repurchase,
+                channels=action not in {customer_repurchase, channel_mix},
+                repurchase=action is customer_repurchase,
+            )
+            show_scope(scope)
+            action(scope)
+        else:
+            action()
     except pymysql.MySQLError as exc:
         code = exc.args[0] if exc.args and isinstance(exc.args[0], int) else None
         logging.getLogger(__name__).warning("Doris dashboard query failed, code=%s", code)
@@ -457,3 +500,27 @@ else:
         if st.sidebar.button("重试 Doris 查询"):
             q.read.clear()
             st.rerun()
+
+
+def page(title, action, *, filtered=False, path=None):
+    return st.Page(lambda: render_page(title, action, filtered), title=title, url_path=path or action.__name__)
+
+
+st.navigation({
+    "基础经营": [
+        page("购买概览", overview, filtered=True),
+        page("商品分类", product_hierarchy, filtered=True),
+        page("款式排行", families, filtered=True),
+        page("颜色与图案", appearance_page, filtered=True),
+        page("商品描述词", description_terms, filtered=True),
+        page("线上与线下", channel_mix, filtered=True),
+    ],
+    "时尚趋势与商品设计": [page("时尚趋势与设计", fashion.render, path="fashion")],
+    "商品关联": [page("商品搭配", pairings)],
+    "客户行为": [
+        page("客户复购", customer_repurchase, filtered=True),
+        page("高频客户贡献", customer_decisions.frequency),
+        page("90 天后回购", customer_decisions.comeback),
+    ],
+    "工具": [page("文件核验", intake)],
+}, expanded=True).run()
