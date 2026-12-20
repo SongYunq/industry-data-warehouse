@@ -95,6 +95,27 @@ def product_types() -> list[str]:
     )["value"].tolist()
 
 
+def pair_types(channel: int) -> list[str]:
+    return read("""
+        SELECT DISTINCT main_type FROM ads_type_pair
+        WHERE channel_scope = %s ORDER BY main_type
+    """, (channel,))["main_type"].tolist()
+
+
+def type_pairs(channel: int, main_type: str, minimum: int) -> pd.DataFrame:
+    return read("""
+        WITH rates AS (
+            SELECT paired_type, all_days, main_days, paired_days, joint_days,
+                   joint_days / CAST(main_days AS DOUBLE) AS together_rate,
+                   paired_days / CAST(all_days AS DOUBLE) AS base_rate
+            FROM ads_type_pair
+            WHERE channel_scope = %s AND main_type = %s AND joint_days >= %s
+        )
+        SELECT *, together_rate / NULLIF(base_rate, 0) AS lift
+        FROM rates ORDER BY lift DESC, joint_days DESC, paired_type
+    """, (channel, main_type, minimum))
+
+
 def description_terms(scope: Scope) -> pd.DataFrame:
     source, params = scope.purchases()
     catalog_where = f"WHERE {label('product_type_name')} = %s" if scope.product_type is not None else ""
