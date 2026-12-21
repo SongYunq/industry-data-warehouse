@@ -69,7 +69,7 @@ def _chart(chart: alt.Chart) -> None:
 
 
 def frequency() -> None:
-    st.subheader("要不要为高频优质客户提供优先客服和更快的售后？")
+    st.subheader("我们应该为哪些高频优质客户提供更好的服务和售后？")
     with st.spinner("正在统计高频客户贡献…"):
         data = q.read(FREQUENCY_SQL)
     if data.empty:
@@ -89,7 +89,7 @@ def frequency() -> None:
     st.info(
         f"全期至少在 **{int(group['min_days'])} 个不同日期** 购买的客户占 **{_percent(group['customer_share'])}**，"
         f"贡献了 **{_percent(group['item_share'])}** 的购买件数。\n\n"
-        f"若按这一档提供优先客服、加快退换货处理，需覆盖 **{int(group['customers']):,} 人**。"
+        f"若按这一档提供更好的服务和售后，需覆盖 **{int(group['customers']):,} 人**。"
     )
     with st.container(horizontal=True, horizontal_alignment="distribute"):
         st.metric("最低购买日数", f"{int(group['min_days'])} 天", border=True)
@@ -98,14 +98,14 @@ def frequency() -> None:
         st.metric("购买件数占比", _percent(group["item_share"]), border=True)
 
     st.caption("这里按购买频次识别优质客户。临界购买日数相同的客户全部纳入，实际占比可能高于目标。")
-    st.subheader("扩大服务范围，需要多覆盖多少人？")
+    st.subheader("调整服务覆盖档位，需要多覆盖多少人？")
     if len(data) > 1:
         upper = max(1, position)
         smaller, larger = data.iloc[upper - 1], data.iloc[upper]
         extra = int(larger["customers"]) - int(smaller["customers"])
         points = 100 * (larger["item_share"] - smaller["item_share"])
         st.write(
-            f"从{smaller['目标范围']} 扩大到{larger['目标范围']}，需多服务 **{extra:,} 人**，"
+            f"从{smaller['目标范围']} 调整到{larger['目标范围']}，需多服务 **{extra:,} 人**，"
             f"覆盖的历史购买件数占比增加 **{points:.2f} 个百分点**。"
         )
     st.caption("三档人群相互包含。历史购买件数无法说明客户利润，也无法预测升级服务会带来多少新增购买。")
@@ -131,9 +131,10 @@ def frequency() -> None:
     )
 
 
-def comeback() -> None:
+def comeback(show_heading: bool = True) -> None:
     last_start = q.CUTOFF - timedelta(days=180)
-    st.subheader("90 天没再买，是否要给这些客户发优惠券？")
+    if show_heading:
+        st.subheader("对于可能流失的客户，是否采取发放优惠券等策略？")
     st.caption(
         f"首次观察购买日在 {q.START} 至 {last_start} 之间，后续均可跟踪满 180 天。"
         "首次观察购买指数据中第一次看到这位客户购买。"
