@@ -341,6 +341,18 @@ def customer_repurchase(scope: q.Scope) -> None:
     )
 
 
+def customer_churn_strategy() -> None:
+    st.subheader("对于可能流失的客户，是否采取发放优惠券等策略？")
+    st.caption("先结合各阶段 30 / 60 / 90 天复购节奏识别高流失风险窗口，再观察连续 90 天未回购客户在随后 90 天的自然回流比例，为是否试发优惠券提供依据。")
+    view = st.radio("分析视角", ("90 天后回流（发券评估）", "阶段复购节奏（30 / 60 / 90 天）"), horizontal=True)
+    if view == "90 天后回流（发券评估）":
+        customer_decisions.comeback(show_heading=False)
+        return
+    scope = sidebar_scope(products=False, channels=False, repurchase=True)
+    show_scope(scope)
+    customer_repurchase(scope)
+
+
 def channel_mix(scope: q.Scope) -> None:
     monthly = q.channel_months(scope)
     if no_results(monthly):
@@ -359,6 +371,7 @@ def channel_mix(scope: q.Scope) -> None:
             alt.Tooltip("buyers:Q", title="买家数", format=","),
         ],
     )
+    st.caption("对比线上与线下的月度购买趋势、双渠道客户重合度及各渠道主力商品组差异，为线上线下配货与铺货结构决策提供参考。")
     st.subheader("每月购买件数")
     show_chart(chart, 245)
     if (monthly["coverage"] == "部分月").any():
@@ -419,9 +432,10 @@ def intake() -> None:
 
 
 def pairings() -> None:
-    st.write("门店货架上哪些商品适合相邻摆放？顾客在线上选中一件商品后，可以推荐哪些搭配？")
+    st.subheader("线下货架如何调整布局？线上商城如何做购买推荐？")
+    st.write("查看顾客购买某类主商品当天还更容易同买哪些商品：线下据此将关联度高的品类相邻摆放，线上在顾客选购主商品后于购物推荐页优先推送搭配品类。")
     channel = st.radio("购买渠道", [0, 1, 2], horizontal=True,
-                       format_func={0: "全部", 1: "线下 · 货架陈列", 2: "线上 · 搭配推荐"}.get)
+                       format_func={0: "全部", 1: "线下 · 货架布局调整", 2: "线上 · 商城购买推荐"}.get)
     options = q.pair_types(channel)
     if not options:
         st.info("当前渠道没有同日购买的商品组合。")
@@ -480,9 +494,9 @@ def render_page(title, action, filtered=False):
             st.stop()
         if filtered:
             scope = sidebar_scope(
-                products=action is not customer_repurchase,
-                channels=action not in {customer_repurchase, channel_mix},
-                repurchase=action is customer_repurchase,
+                products=True,
+                channels=action is not channel_mix,
+                repurchase=False,
             )
             show_scope(scope)
             action(scope)
@@ -518,9 +532,8 @@ st.navigation({
     "时尚趋势与商品设计": [page("时尚趋势与设计", fashion.render, path="fashion")],
     "商品关联": [page("商品搭配", pairings)],
     "客户行为": [
-        page("客户复购", customer_repurchase, filtered=True),
         page("高频客户贡献", customer_decisions.frequency),
-        page("90 天后回购", customer_decisions.comeback),
+        page("客户复购与回流", customer_churn_strategy, path="customer_repurchase_comeback"),
     ],
     "工具": [page("文件核验", intake)],
 }, expanded=True).run()

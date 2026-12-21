@@ -120,7 +120,8 @@ def pattern_months(category: str, *, by_age: bool) -> pd.DataFrame:
 
 
 def _duration(category: str) -> None:
-    st.caption("比较热门款的更替速度，安排各品类的新品评审和上新频率。每月按购买件数取前 20 款，相邻两月都满 20 款才比较。")
+    st.subheader("哪些品类需要更频繁地上线新款？哪些款式可以延续或多出？")
+    st.caption("通过次月留榜率判断哪些品类更替快、需要更频繁地上线新款；通过连续在榜月数定位表现稳定、可以延续或多出的款式。每月按购买件数取前 20 款，相邻两月都满 20 款才比较。")
     summary = retention().copy()
     selected = summary[summary.category == category]
     if selected.empty:
@@ -304,7 +305,7 @@ def _pattern(category: str, by_age: bool, filters) -> None:
 
 def render() -> None:
     st.caption("2018-10 至 2020-08 · 23 个完整自然月 · 全渠道")
-    view = st.radio("分析视角", VIEWS, index=2, horizontal=True)
+    view = st.radio("分析视角", VIEWS, index=0, horizontal=True)
     types = q.read("""
         SELECT product_type_name AS category FROM dws_fashion_month
         GROUP BY product_type_name ORDER BY SUM(item_count) DESC, category
