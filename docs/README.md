@@ -1,19 +1,19 @@
 # 项目文档索引
 
-最后更新：2026-12-20（Asia/Shanghai）
+最后更新：2026-12-21（Asia/Shanghai）
 
 ## 当前范围
 
-当前数据源为 Kaggle H&M Personalized Fashion Recommendations 竞赛数据。三张核心 CSV 已完成下载、SHA-256、结构和质量盘点。当前看板涵盖基础经营、时尚趋势与商品设计、商品关联、客户行为。各主题对应的经营决策和样本边界见[需求分析](02-需求分析.md#2-使用者与决策场景)。项目统一规定渠道 1=线下、2=线上并保留源码；`FN` 从业务分析中舍弃，资讯频率仅按源分类值描述，`Active` 不作为客户状态指标。W05 概念和 W06 逻辑模型已同步扩展，并已补齐概念关系、事实维度、字段血缘、物理分区和数据处理流程图；Doris 实机已创建 DWD 明细表、装载 25 个自然月分区并验证单月重载，DWS 与 ADS 汇总表由 `analytics-install` 覆盖写入。本阶段使用 Streamlit 查询 Doris 并展示 H&M 分析。
+当前数据源为 Kaggle H&M Personalized Fashion Recommendations 竞赛数据。三张核心 CSV 已完成下载、SHA-256、结构和质量盘点。当前看板涵盖基础经营、时尚趋势与商品设计、商品关联、客户行为。各主题对应的经营决策和样本边界见[需求分析](02-需求分析.md#2-使用者与决策场景)。项目统一规定渠道 1=线下、2=线上并保留源码；`FN` 从业务分析中舍弃，资讯频率仅按源分类值描述，`Active` 不作为客户状态指标。W05 概念和 W06 逻辑模型已同步扩展，并已补齐概念关系、事实维度、字段血缘、物理分区和数据处理流程图；Doris 实机已创建 DWD 明细表、装载 25 个自然月分区并验证单月重载，DWS 与 ADS 汇总表由 `analytics-install` 覆盖写入。项目仅使用 Streamlit 查询 Doris 并展示 H&M 分析。
 
-本阶段使用 Pixi、Python、Apache Doris、Streamlit 和 Docker Compose。Streamlit 查询 H&M 分析库 `hm_retail_dw`。Metabase 正式接入列为下一阶段任务，PostgreSQL 随 Metabase 启用。详细状态见 [工作内容与进度](00-工作内容与进度.md)。
+项目使用 Pixi、Python、Apache Doris、Streamlit 和 Docker Compose，Streamlit 查询 H&M 分析库 `hm_retail_dw`。Metabase 及其专用 PostgreSQL 方案已废弃，不再正式接入与交付，相关原型代码与配置原地保留。详细状态见 [工作内容与进度](00-工作内容与进度.md)。
 
 ## 文档职责
 
 | 文档 | 唯一负责的详细内容 | 当前状态 |
 | --- | --- | --- |
 | [00-工作内容与进度](00-工作内容与进度.md) | 工作清单、阶段状态、证据入口、下一步和进度记录 | W03–W10 已完成，W11 进行中 |
-| [01-技术栈与版本](01-技术栈与版本.md) | 工具职责、版本基线、驱动与兼容性状态 | 本机已验证 Doris 和 H&M 入仓；Metabase 纳入下一阶段 |
+| [01-技术栈与版本](01-技术栈与版本.md) | 工具职责、版本基线、驱动与兼容性状态 | 本机已验证 Doris、Streamlit 和 H&M 入仓；Metabase 已废弃并原地保留 |
 | [02-需求分析](02-需求分析.md) | 业务问题、使用者、范围、指标口径和验收需求 | 四类经营决策、趋势三项、同日搭配、高频贡献和 90 天后回购 |
 | [03-数据来源与数据字典](03-数据来源与数据字典.md) | 来源、字段、数据范围、质量概况和限制 | 记录源字段说明、项目渠道口径及客户分析字段范围 |
 | [04-概念设计](04-概念设计.md) | 业务过程、业务对象及其关系 | 含购买记录、款式与图案、客户购买日和同日类型对的概念关系图 |
@@ -22,7 +22,7 @@
 | [07-数据处理设计](07-数据处理设计.md) | 获取、加载、转换、质量检查和失败处理 | 含端到端分层数据流图和装载发布流程图；全量装载与单月重载通过 |
 | [08-分析与可视化设计](08-分析与可视化设计.md) | 分析主题、展示端职责、图表与交互 | 按四个主题直接切页，趋势、搭配和客户行为已联调 |
 | [09-测试与验收](09-测试与验收.md) | 测试计划、用例、证据、问题和验收结果 | W11 进行中，新增主题已完成本机专项核对 |
-| [10-部署与运行](10-部署与运行.md) | 环境、配置、命令、首次运行和排障 | 本阶段启动、装载和下一阶段试验复现命令已记录 |
+| [10-部署与运行](10-部署与运行.md) | 环境、配置、命令、首次运行和排障 | Doris 与 Streamlit 启动、装载命令及废弃原型归档说明已记录 |
 | [11-答辩与交付](11-答辩与交付.md) | 报告、答辩、成员分工及交付清单 | W13 进行中，已有汇报 PPT 初稿 |
 | [12-数据源选取](12-数据源选取.md) | 来源选择、决定依据和状态 | H&M 已选；三张核心 CSV 已下载、核验和盘点 |
 
@@ -30,10 +30,10 @@
 
 ## 代码与数据入口
 
-- `src/hm_recommendations/`：H&M 文件获取、核验、结构盘点、入仓和 DWS／ADS 刷新，另含供下一阶段参考的 Metabase 原型发布脚本。
+- `src/hm_recommendations/`：H&M 文件获取、核验、结构盘点、入仓和 DWS／ADS 刷新，另原地保留已废弃的 Metabase 原型发布脚本。
 - `apps/streamlit/app.py`：四个主题的看板入口和文件核验页。趋势分析见 [fashion.py](../apps/streamlit/fashion.py)，客户贡献和 90 天后回购见 [customer_decisions.py](../apps/streamlit/customer_decisions.py)。
-- `src/warehouse/`：Doris、Metabase 与 PostgreSQL 共享服务管理代码。
-- [Doris 明细建表脚本](../sql/hm_recommendations/001_schema.sql)、[DWS／ADS 刷新脚本](../sql/hm_recommendations/002_analytics.sql)、[趋势与同日搭配刷新](../sql/hm_recommendations/004_decisions.sql)、[Metabase 只读授权](../sql/hm_recommendations/003_metabase_reader_grants.sql)。
+- `src/warehouse/`：Doris 及已废弃的 Metabase、PostgreSQL 原型共享服务管理代码（原地保留）。
+- [Doris 明细建表脚本](../sql/hm_recommendations/001_schema.sql)、[DWS／ADS 刷新脚本](../sql/hm_recommendations/002_analytics.sql)、[趋势与同日搭配刷新](../sql/hm_recommendations/004_decisions.sql)、[Metabase 原型只读授权（已废弃，保留）](../sql/hm_recommendations/003_metabase_reader_grants.sql)。
 - `data/raw/hm_recommendations/`：H&M 原始文件，已下载并由 Git 忽略。
 
 ## 当前 H&M 接入记录
@@ -45,7 +45,7 @@
 
 ## 课程原始材料
 
-课程文件保存在 [课程原始文档](课程原始文档/)，与项目阶段文档分开维护。课程要求、报告模板和答辩提纲以该目录中的原始材料为准。
+课程文件保存在 [课程原始文档](课程原始文档/)，包括[原版要求](课程原始文档/期末大作业要求.pdf)、[新发要求及评分参考](课程原始文档/期末大作业要求及评分参考.pdf)、报告模板和答辩提纲。两份 PDF 与老师群通知的合并要求见[期末汇报与提交要求](期末汇报与提交要求.md)，冲突处以群通知为准。
 
 ## 维护规则
 

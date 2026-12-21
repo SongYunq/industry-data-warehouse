@@ -36,4 +36,4 @@
 - H&M 建表和分析脚本位于 `sql/hm_recommendations/`，Streamlit 看板位于 `apps/streamlit/`，分析库为 `hm_retail_dw`。
 - 原始数据与凭据由 `.gitignore` 排除，不将大型数据文件或真实密钥提交到版本库。
 - 课程原始材料保留在 `docs/课程原始文档/`。
-- Doris、Metabase、PostgreSQL 和 Docker Compose 的服务管理代码位于 `src/warehouse/`，容器配置位于 `deploy/`。维护项目时保留这些共享组件。
+- Doris、Metabase、PostgreSQL 和 Docker Compose 的服务管理代码位于 `src/warehouse/`，容器配置位于 `deploy/`。Metabase 及其专用 PostgreSQL 方案已废弃，项目仅使用 Streamlit 作为展示端；维护项目时原地保留既有代码与容器配置作历史原型归档。
